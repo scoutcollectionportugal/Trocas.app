@@ -20,7 +20,7 @@
 <div id="collectorCards" style="margin-top:12px"></div>
 <div id="collectorDetail" class="hidden" style="margin-top:16px"></div>
 </div>
-<h3>Colecionadores</h3><p><button onclick="newCloudRow('collectors')">Novo colecionador</button></p><div class="tablewrap" id="cloudCollectors">Ainda não carregado.</div></div><div id="cloudTradeArea" class="hidden"><h3>Trocas</h3><p><button type="button" onclick="prepareTradeColumns()">Atualizar colunas da folha Trocas</button></p><p><button onclick="newCloudRow('trades')">Nova troca</button></p><div class="tablewrap" id="cloudTrades">Ainda não carregado.</div></div><div id="cloudEditor" class="hidden" style="padding:18px;border:1px solid #b4c8df;border-radius:12px;margin-top:18px"></div><div class="cloudTools"><div class="cloudToolButtons"><div><button onclick="loadSheet('collectors')">Atualizar Colecionadores</button> <button onclick="loadSheet('trades')">Atualizar Trocas</button></div><div><button class="primary" onclick="pickSheet('collectors')">Autorizar Colecionadores</button> <button class="primary" onclick="pickSheet('trades')">Autorizar Trocas</button></div></div><div style="margin-top:12px"><button class="backupSmall" type="button" onclick="downloadCloudBackup()">Descarregar cópia de segurança</button></div><p id="cloudStatus" class="muted">Seleciona cada folha no Google Picker para autorizar a leitura.</p></div></div></section><div id="workspace" class="hidden"><div class="notice" id="status">Versão de demonstração para GitHub Pages. A futura base de dados será constituída por folhas Google Sheets na pasta Trocas. Até a integração estar configurada, a gestão privada permanece bloqueada.</div><div class="tabs" id="tabs"><button onclick="go('painel')">Resumo</button><button onclick="go('colecionadores')">Colecionadores</button><button onclick="go('trocas')">Trocas e promessas</button><button onclick="go('arquivo')">Arquivo e cópias</button></div>
+<h3>Colecionadores</h3><p><button onclick="newCloudRow('collectors')">Novo colecionador</button></p><div class="tablewrap" id="cloudCollectors">Ainda não carregado.</div></div><div id="cloudTradeArea" class="hidden"><h3>Trocas</h3><p><button onclick="newCloudRow('trades')">Nova troca</button></p><div class="tablewrap" id="cloudTrades">Ainda não carregado.</div></div><div id="cloudEditor" class="hidden" style="padding:18px;border:1px solid #b4c8df;border-radius:12px;margin-top:18px"></div><div class="cloudTools"><div class="cloudToolButtons"><div><button onclick="loadSheet('collectors')">Atualizar Colecionadores</button> <button onclick="loadSheet('trades')">Atualizar Trocas</button></div><div><button class="primary" onclick="pickSheet('collectors')">Autorizar Colecionadores</button> <button class="primary" onclick="pickSheet('trades')">Autorizar Trocas</button></div></div><div style="margin-top:12px"><button class="backupSmall" type="button" onclick="downloadCloudBackup()">Descarregar cópia de segurança</button></div><p id="cloudStatus" class="muted">Seleciona cada folha no Google Picker para autorizar a leitura.</p></div></div></section><div id="workspace" class="hidden"><div class="notice" id="status">Versão de demonstração para GitHub Pages. A futura base de dados será constituída por folhas Google Sheets na pasta Trocas. Até a integração estar configurada, a gestão privada permanece bloqueada.</div><div class="tabs" id="tabs"><button onclick="go('painel')">Resumo</button><button onclick="go('colecionadores')">Colecionadores</button><button onclick="go('trocas')">Trocas e promessas</button><button onclick="go('arquivo')">Arquivo e cópias</button></div>
 <section id="painel"><h2>Resumo pessoal</h2><div class="grid" id="stats"></div><div class="panel"><h3>Últimos movimentos</h3><div id="recent"></div></div></section>
 <section id="colecionadores" class="hidden"><div class="flex"><h2>Colecionadores</h2><button class="primary" onclick="editCollector()">+ Novo colecionador</button></div><p><input id="search" placeholder="Pesquisar nome, país ou email" oninput="render()"></p><div class="grid" id="collectorList"></div></section>
 <section id="trocas" class="hidden"><div class="flex"><h2>Trocas e promessas</h2><button class="primary" onclick="editTrade()">+ Registar troca</button></div><p><select id="stateFilter" onchange="render()"><option value="">Todos os estados</option><option>Pendente</option><option>Prometida</option><option>Reservada</option><option>Enviada</option><option>Recebida</option><option>Concluída</option></select></p><div class="panel tablewrap"><table><thead><tr><th>Data</th><th>Colecionador</th><th>Enviado / prometido</th><th>Recebido / esperado</th><th>Estado</th><th>Ações</th></tr></thead><tbody id="tradeList"></tbody></table></div></section>
@@ -96,17 +96,28 @@ async function loadSheet(type){
   const url='https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(sheet.id)+'/values/'+encodeURIComponent('A1:Z1000');
   const response=await fetch(url,{headers:{Authorization:'Bearer '+cloudToken}});
   if(!response.ok){const err=await response.json().catch(()=>({}));throw Error((err.error?.message||'HTTP '+response.status)+' (autoriza a folha no Google Picker, se necessário)')}
-  const payload=await response.json();const rows=payload.values||[];cloudCache[type]=rows;if(type==='collectors'||type==='trades')setTimeout(()=>{renderCollectorCards();renderCloudSummary()},0);
+  const payload=await response.json();const rows=payload.values||[];cloudCache[type]=rows;if(type==='collectors'||type==='trades')setTimeout(()=>{renderCollectorCards();renderCloudSummary();refreshTradeCollectorNames()},0);
   const target=$(type==='collectors'?'cloudCollectors':'cloudTrades');
   target.replaceChildren();
   if(!rows.length){target.textContent='Folha vazia.';cloudMsg('Folha '+sheet.label+' carregada, sem linhas.');return}
   const table=document.createElement('table'),thead=document.createElement('thead'),tbody=document.createElement('tbody');
-  rows.forEach((row,i)=>{const tr=document.createElement('tr');row.forEach(value=>{const cell=document.createElement(i===0?'th':'td');cell.textContent=String(value);tr.appendChild(cell)});if(i>0){tr.style.cursor='pointer';tr.title='Clicar para editar';tr.addEventListener('click',()=>editCloudRow(type,i))}(i===0?thead:tbody).appendChild(tr)});
+  rows.forEach((row,i)=>{const tr=document.createElement('tr');row.forEach((value,j)=>{const cell=document.createElement(i===0?'th':'td');const isCollector=type==='trades'&&j===findCol(rows[0],['idcolecionador','colecionadorid','idcontacto','idcontato']);cell.textContent=isCollector?(i===0?'Colecionador':collectorNameFromId(value)):String(value);if(isCollector&&i>0)cell.dataset.collectorId=String(value);tr.appendChild(cell)});if(i>0){tr.style.cursor='pointer';tr.title='Clicar para editar';tr.addEventListener('click',()=>editCloudRow(type,i))}(i===0?thead:tbody).appendChild(tr)});
   table.append(thead,tbody);target.appendChild(table);
   cloudMsg(sheet.label+': '+Math.max(0,rows.length-1)+' registos carregados. Podes selecionar uma linha para editar.');
  }catch(e){cloudMsg('Erro ao ler '+sheet.label+': '+e.message)}
 }
 
+function collectorNameFromId(id){
+ const rows=cloudCache.collectors||[];if(!rows.length)return String(id??'');
+ const idCol=findCol(rows[0],['id','idcolecionador','colecionadorid']);
+ const nameCol=findCol(rows[0],['nome','nomecompleto','colecionador']);
+ if(idCol<0||nameCol<0)return String(id??'');
+ const found=rows.slice(1).find(r=>String(cell(r,idCol)).trim()===String(id??'').trim());
+ return found?cell(found,nameCol)||String(id??''):String(id??'');
+}
+function refreshTradeCollectorNames(){
+ document.querySelectorAll('#cloudTrades td[data-collector-id]').forEach(td=>{td.textContent=collectorNameFromId(td.dataset.collectorId)});
+}
 function cloudHeaders(type){return cloudCache[type]?.[0]||[]}
 function newCloudRow(type){showCloudEditor(type,null)}
 function editCloudRow(type,rowIndex){showCloudEditor(type,rowIndex)}
