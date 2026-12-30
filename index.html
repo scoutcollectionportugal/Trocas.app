@@ -14,7 +14,7 @@
 <div id="cloudSummary" class="panel"><h3>Resumo</h3><div id="summaryNumbers" class="grid"></div><div id="summaryRecent"></div></div>
 <div id="cloudCollectorArea" class="hidden">
 <div style="padding:16px;border:1px solid #c8d7e8;border-radius:12px;margin:18px 0;background:white">
-<h3>Fichas individuais de colecionadores</h3><p><button type="button" onclick="prepareSocialFields()">Preparar campos Facebook e Instagram</button></p>
+<h3>Fichas individuais de colecionadores</h3><p><button type="button" onclick="prepareCollectorFields()">Adicionar campos Associação, Grupo e CPCOE</button></p><p><button type="button" onclick="prepareSocialFields()">Preparar campos Facebook e Instagram</button></p>
 <p class="muted">Pesquisa e abre uma ficha para consultar os contactos e todas as trocas associadas pelo ID do colecionador.</p>
 <input id="collectorSearch" type="search" placeholder="Pesquisar por nome, país, email ou ID" oninput="renderCollectorCards()" style="width:100%;padding:11px;border:1px solid #b4c8df;border-radius:8px" />
 <div id="collectorCards" style="margin-top:12px"></div>
@@ -118,8 +118,12 @@ function showCloudEditor(type,rowIndex){
  const help=document.createElement('p');help.textContent='Teste controlado: confirma antes de gravar. Não alteres os cabeçalhos. Para novos registos, usa um ID único.';panel.appendChild(help);
  const form=document.createElement('form');form.style.display='grid';form.style.gap='10px';
  headers.forEach((h,i)=>{const field=normHeader(h);const label=document.createElement('label');label.textContent=(type==='collectors'&&field==='redessociais'?'Facebook':type==='trades'&&field==='envio'?'Quantidade':h)||('Coluna '+(i+1));label.style.display='grid';if(type==='trades'&&field==='rececao')label.style.display='none';let input;
- if(type==='trades'&&['idcolecionador','colecionadorid'].includes(normHeader(h))){input=document.createElement('select');const blank=document.createElement('option');blank.value='';blank.textContent='Selecionar colecionador';input.appendChild(blank);collectorInfo().forEach(c=>{if(!c.id)return;const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.name;input.appendChild(opt)});if(values[i]&&!Array.from(input.options).some(o=>o.value===String(values[i]))){const opt=document.createElement('option');opt.value=values[i];opt.textContent='Colecionador não encontrado';input.appendChild(opt)}}else if(type==='trades'&&['enviado','recebido','estado'].includes(field)){
- input=document.createElement('select');const choices=field==='estado'?['','Em Negociação','Em Execução','Finalizada','Promessa']:['','Sim','Não'];
+ if(type==='trades'&&['idcolecionador','colecionadorid'].includes(normHeader(h))){input=document.createElement('select');const blank=document.createElement('option');blank.value='';blank.textContent='Selecionar colecionador';input.appendChild(blank);collectorInfo().forEach(c=>{if(!c.id)return;const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.name;input.appendChild(opt)});if(values[i]&&!Array.from(input.options).some(o=>o.value===String(values[i]))){const opt=document.createElement('option');opt.value=values[i];opt.textContent='Colecionador não encontrado';input.appendChild(opt)}}else if(type==='collectors'&&['associacao','cpcoe'].includes(field)){
+ input=document.createElement('select');const choices=field==='associacao'?['','CNE','AEP','AGP','FNA','FAEP','Internacional']:['','Sim','Não'];
+ choices.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v||'Selecionar';input.appendChild(o)});
+ if(values[i]&&!choices.includes(String(values[i]))){const o=document.createElement('option');o.value=values[i];o.textContent=values[i]+' (valor anterior)';input.appendChild(o)}
+ }else if(type==='trades'&&['enviado','recebido','estado'].includes(field)){
+ input=document.createElement('select');const choices=field==='estado'?['','Em Negociação','Em Execução','Finalizada','Cancelada','Promessa']:['','Sim','Não'];
  choices.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v||'Selecionar';input.appendChild(o)});
  if(values[i]&&!choices.includes(String(values[i]))){const o=document.createElement('option');o.value=values[i];o.textContent=values[i]+' (valor anterior)';input.appendChild(o)}
  }else{input=document.createElement('input');if(type==='trades'&&field==='data')input.type='date'}
@@ -230,12 +234,18 @@ function renderCloudSummary(){
  const head=cloudHeaders('trades');const statusCol=findCol(head,['estado','status','situacao']);
  const pending=trades.filter(r=>statusCol>=0&&['emnegociacao','emexecucao','promessa'].includes(normHeader(cell(r,statusCol)))).length;
  const completed=trades.filter(r=>statusCol>=0&&['finalizada'].includes(normHeader(cell(r,statusCol)))).length;
- [['Colecionadores',collectors],['Trocas registadas',trades.length],['Pendentes / promessas',pending],['Concluídas',completed]].forEach(([label,value])=>{
+ const cancelled=trades.filter(r=>statusCol>=0&&normHeader(cell(r,statusCol))==='cancelada').length;
+ [['Colecionadores',collectors],['Trocas registadas',trades.length],['Pendentes / promessas',pending],['Concluídas',completed],['Canceladas',cancelled]].forEach(([label,value])=>{
   const box=document.createElement('div');box.className='card';const number=document.createElement('h2');number.textContent=String(value);const text=document.createElement('p');text.textContent=label;box.append(number,text);target.appendChild(box)});
  const h=document.createElement('h3');h.textContent='Últimas trocas registadas';recent.appendChild(h);
  if(!trades.length){const p=document.createElement('p');p.textContent='Ainda não há trocas carregadas. Autoriza e atualiza as folhas.';recent.appendChild(p);return}
  const idIdx=findCol(head,['id']),fk=findCol(head,['idcolecionador','colecionadorid']);const names=collectorInfo();
  trades.slice(-5).reverse().forEach(r=>{const p=document.createElement('p');const id=cell(r,idIdx),cid=cell(r,fk),name=names.find(c=>c.id===cid)?.name||'Colecionador não identificado';p.textContent='Troca '+(id||'sem número')+' · '+name+(statusCol>=0?' · '+cell(r,statusCol):'');recent.appendChild(p)});
+ const cancelledTitle=document.createElement('h3');cancelledTitle.textContent='Trocas canceladas';cancelledTitle.style.marginTop='20px';recent.appendChild(cancelledTitle);
+ const cancelledRows=trades.filter(r=>statusCol>=0&&normHeader(cell(r,statusCol))==='cancelada');
+ if(!cancelledRows.length){const p=document.createElement('p');p.textContent='Sem trocas canceladas.';recent.appendChild(p)}
+ cancelledRows.forEach(r=>{const p=document.createElement('p');const id=cell(r,idIdx),cid=cell(r,fk),name=names.find(c=>c.id===cid)?.name||'Colecionador não identificado';p.textContent='Troca '+(id||'sem número')+' · '+name;recent.appendChild(p)});
+
 }
 
 
@@ -259,6 +269,34 @@ async function prepareTradeColumns(){
   if(!resp.ok){const e=await resp.json().catch(()=>({}));throw Error(e.error?.message||'HTTP '+resp.status)}
   await loadSheet('trades');cloudMsg('Colunas atualizadas. Confirma a folha Trocas antes de editar os registos.');
  }catch(e){cloudMsg('Erro ao atualizar colunas: '+e.message)}
+}
+
+
+async function prepareCollectorFields(){
+ if(!cloudToken){cloudMsg('Inicia sessão primeiro.');return}
+ const head=cloudHeaders('collectors');if(!head.length){cloudMsg('Atualiza primeiro a folha Colecionadores.');return}
+ const nameIndex=findCol(head,['nome','nomecompleto']);
+ if(nameIndex<0){cloudMsg('Não foi encontrada a coluna Nome.');return}
+ const desired=['Associação','Agrupamento/Grupo/Núcleo/Companhia','CPCOE'];
+ const normalized=desired.map(normHeader);
+ const existing=normalized.map(x=>findCol(head,[x]));
+ if(existing.every(i=>i>=0)){cloudMsg('Os três campos já existem na folha Colecionadores.');return}
+ if(existing.some(i=>i>=0)){cloudMsg('Alguns dos campos já existem. Para evitar duplicações, completa manualmente os campos em falta na folha Colecionadores e volta a atualizar.');return}
+ if(!confirm('Serão inseridas três colunas na folha Colecionadores, imediatamente depois de Nome: Associação, Agrupamento/Grupo/Núcleo/Companhia e CPCOE. Os dados existentes serão deslocados, não eliminados. Faz uma cópia de segurança antes de continuar. Confirmas?'))return;
+ try{
+  const id=SHEETS.collectors.id;
+  const meta=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id)+'?fields=sheets(properties(sheetId,title))',{headers:{Authorization:'Bearer '+cloudToken}});
+  if(!meta.ok)throw Error('Falha ao consultar a folha (HTTP '+meta.status+')');
+  const info=await meta.json();const tab=info.sheets?.[0]?.properties;
+  if(!tab)throw Error('Separador da folha não encontrado');
+  const requests=[
+   {insertDimension:{range:{sheetId:tab.sheetId,dimension:'COLUMNS',startIndex:nameIndex+1,endIndex:nameIndex+4},inheritFromBefore:true}},
+   {updateCells:{start:{sheetId:tab.sheetId,rowIndex:0,columnIndex:nameIndex+1},rows:[{values:desired.map(v=>({userEnteredValue:{stringValue:v}}))}],fields:'userEnteredValue'}}
+  ];
+  const response=await fetch('https://sheets.googleapis.com/v4/spreadsheets/'+encodeURIComponent(id)+':batchUpdate',{method:'POST',headers:{Authorization:'Bearer '+cloudToken,'Content-Type':'application/json'},body:JSON.stringify({requests})});
+  if(!response.ok){const e=await response.json().catch(()=>({}));throw Error(e.error?.message||'HTTP '+response.status)}
+  await loadSheet('collectors');cloudMsg('Os campos foram adicionados. Verifica a folha Colecionadores e abre uma ficha para os preencher.');
+ }catch(e){cloudMsg('Erro ao adicionar campos: '+e.message)}
 }
 
 render();go('painel');
