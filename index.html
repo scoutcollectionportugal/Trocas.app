@@ -130,7 +130,7 @@ function showCloudEditor(type,rowIndex){
  const form=document.createElement('form');form.style.display='grid';form.style.gap='10px';
  headers.forEach((h,i)=>{const field=normHeader(h);const label=document.createElement('label');label.textContent=(type==='collectors'&&field==='redessociais'?'Facebook':type==='trades'&&field==='envio'?'Quantidade':h)||('Coluna '+(i+1));label.style.display='grid';if(type==='trades'&&field==='rececao')label.style.display='none';let input;
  if(type==='trades'&&['idcolecionador','colecionadorid'].includes(normHeader(h))){input=document.createElement('select');const blank=document.createElement('option');blank.value='';blank.textContent='Selecionar colecionador';input.appendChild(blank);collectorInfo().forEach(c=>{if(!c.id)return;const opt=document.createElement('option');opt.value=c.id;opt.textContent=c.name;input.appendChild(opt)});if(values[i]&&!Array.from(input.options).some(o=>o.value===String(values[i]))){const opt=document.createElement('option');opt.value=values[i];opt.textContent='Colecionador não encontrado';input.appendChild(opt)}}else if(type==='collectors'&&['associacao','cpcoe'].includes(field)){
- input=document.createElement('select');const choices=field==='associacao'?['','CNE','AEP','AGP','FNA','FAEP','Internacional','UEP']:['','Sim','Não'];
+ input=document.createElement('select');const choices=field==='associacao'?['','CNE','AEP','AGP','FNA','FAEP','Internacional','UEP']:field==='classe'?['','Excelente','Não Colecionador','Ocasional','Troca Única','Complicado','Lista Negra']:['','Sim','Não'];
  choices.forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=v||'Selecionar';input.appendChild(o)});
  if(values[i]&&!choices.includes(String(values[i]))){const o=document.createElement('option');o.value=values[i];o.textContent=values[i]+' (valor anterior)';input.appendChild(o)}
  }else if(type==='trades'&&['enviado','recebido','estado'].includes(field)){
@@ -177,7 +177,7 @@ function renderCollectorCards(){
  if(!all.length){target.textContent='Atualiza primeiro a folha Colecionadores para carregar as fichas.';return}
  const q=($('collectorSearch')?.value||'').toLowerCase().trim();const items=all.filter(x=>x.r.join(' ').toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name,'pt-PT',{sensitivity:'base'}));
  const count=document.createElement('p');count.className='muted';count.textContent=items.length+' colecionador(es)';target.appendChild(count);
- items.forEach(x=>{const b=document.createElement('button');b.type='button';b.style.margin='4px';b.style.padding='10px 14px';b.textContent=x.name;b.onclick=()=>showCollectorDetail(x.row);target.appendChild(b)});
+ items.forEach(x=>{const b=document.createElement('button');b.type='button';b.style.margin='4px';b.style.padding='10px 14px';b.textContent=x.name;const ci=findCol(x.head,['classe']);const classification=ci<0?'':cell(x.r,ci).trim().toLowerCase();const colors={'excelente':['#d7f5d6','#123d1c'],'não colecionador':['#d9efff','#12365a'],'complicado':['#e53935','#ffffff'],'lista negra':['#111111','#ffffff']};const style=colors[classification];if(style){b.style.backgroundColor=style[0];b.style.color=style[1];b.style.borderColor=style[0]}b.onclick=()=>showCollectorDetail(x.row);target.appendChild(b)});
  if(selectedCollectorId!==null){const selected=all.find(x=>x.id===selectedCollectorId);if(selected)showCollectorDetail(selected.row);else{$('collectorDetail').classList.add('hidden');selectedCollectorId=null}}
 }
 function showCollectorDetail(rowIndex){
