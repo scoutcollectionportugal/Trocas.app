@@ -246,14 +246,22 @@ function renderCloudSummary(){
  const countStatus=state=>trades.filter(r=>statusCol>=0&&normHeader(cell(r,statusCol))===state).length;
  [['Colecionadores',collectors],['Trocas',trades.length],['Em Negociação',countStatus('emnegociacao')],['Em Execução',countStatus('emexecucao')],['Promessas',countStatus('promessa')],['Concluídas',countStatus('finalizada')],['Canceladas',countStatus('cancelada')]].forEach(([label,value])=>{
   const box=document.createElement('div');box.className='card';const number=document.createElement('h2');number.textContent=String(value);const text=document.createElement('p');text.textContent=label;box.append(number,text);target.appendChild(box)});
- const h=document.createElement('h3');h.textContent='Últimas trocas registadas';recent.appendChild(h);
- if(!trades.length){const p=document.createElement('p');p.textContent='Ainda não há trocas carregadas. Autoriza e atualiza as folhas.';recent.appendChild(p);return}
- const idIdx=findCol(head,['id']),fk=findCol(head,['idcolecionador','colecionadorid']);const names=collectorInfo();
- trades.slice(-5).reverse().forEach(r=>{const p=document.createElement('p');const id=cell(r,idIdx),cid=cell(r,fk),name=names.find(c=>c.id===cid)?.name||'Colecionador não identificado';p.textContent=name+(statusCol>=0?' · '+cell(r,statusCol):'');recent.appendChild(p)});
- const cancelledTitle=document.createElement('h3');cancelledTitle.textContent='Trocas canceladas';cancelledTitle.style.marginTop='20px';recent.appendChild(cancelledTitle);
- const cancelledRows=trades.filter(r=>statusCol>=0&&normHeader(cell(r,statusCol))==='cancelada');
- if(!cancelledRows.length){const p=document.createElement('p');p.textContent='Sem trocas canceladas.';recent.appendChild(p)}
- cancelledRows.forEach(r=>{const p=document.createElement('p');const id=cell(r,idIdx),cid=cell(r,fk),name=names.find(c=>c.id===cid)?.name||'Colecionador não identificado';p.textContent=name+' · Cancelada';recent.appendChild(p)});
+
+ const fk=findCol(head,['idcolecionador','colecionadorid']);
+ const names=collectorInfo();
+ const renderGroup=(heading,allowed,empty)=>{
+  const title=document.createElement('h3');title.textContent=heading;title.style.marginTop='20px';recent.appendChild(title);
+  const rows=trades.filter(r=>statusCol>=0&&allowed.includes(normHeader(cell(r,statusCol)))).reverse();
+  if(!rows.length){const p=document.createElement('p');p.textContent=empty;recent.appendChild(p);return;}
+  rows.forEach(r=>{
+   const p=document.createElement('p');const cid=cell(r,fk);
+   const name=names.find(c=>c.id===cid)?.name||'Colecionador não identificado';
+   p.textContent=name+' · '+cell(r,statusCol);recent.appendChild(p);
+  });
+ };
+ renderGroup('Últimas trocas registadas',['emnegociacao','emexecucao'],'Sem trocas em negociação ou execução.');
+ renderGroup('Trocas canceladas',['cancelada'],'Sem trocas canceladas.');
+ renderGroup('Promessas',['promessa'],'Sem promessas registadas.');
 
 }
 
